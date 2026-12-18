@@ -24,14 +24,24 @@ def wall_rect(wall):
     return pygame.Rect(BOARD_X+c*STEP+CELL_SIZE, BOARD_Y+r*STEP, GAP, 2*CELL_SIZE+GAP)
 
 
-def game_buttons(session):
-    buttons = [button("menu", "Main menu", (872, 27, 132, 42)),
-               button("restart", "Restart", (1014, 27, 102, 42))]
+def history_buttons(session):
+    x = t.PANEL_X + 15
+    return [button("undo", "Undo", (x, 425, 96, 34), enabled=bool(session.past)),
+            button("redo", "Redo", (x+104, 425, 96, 34), enabled=bool(session.future)),
+            button("resume", "Resume", (x+208, 425, 96, 34), enabled=session.paused, primary=session.paused),
+            button("save", "Save", (x+312, 425, 96, 34))]
+
+
+def navigation_buttons(session):
     if session.winner is not None:
-        # Only the overlay's buttons should accept input while it is visible.
         return [button("restart", "Play again", (BOARD_X+65, BOARD_Y+337, 226, 46), primary=True),
                 button("menu", "Main menu", (BOARD_X+313, BOARD_Y+337, 226, 46))]
-    return buttons
+    return [button("menu", "Main menu", (872, 27, 132, 42)),
+            button("restart", "Restart", (1014, 27, 102, 42))]
+
+
+def game_buttons(session):
+    return navigation_buttons(session) + history_buttons(session)
 
 
 def draw_cells(screen, fonts):
@@ -106,7 +116,7 @@ def draw_game_over(screen, fonts, session, now, mouse):
     label(screen, fonts["small"], "MATCH COMPLETE", (BOARD_X+BOARD_WIDTH//2,y+23), t.MUTED, "center")
     label(screen, fonts["title"], f"{session.config.player_name(session.winner)} wins!", (BOARD_X+BOARD_WIDTH//2,y+55), t.PLAYER_COLORS[session.winner], "center")
     label(screen, fonts["body"], session.result_reason, (BOARD_X+BOARD_WIDTH//2,y+108), t.TEXT, "center")
-    for item in game_buttons(session):
+    for item in navigation_buttons(session):
         item.draw(screen, fonts, mouse)
 
 
@@ -115,7 +125,7 @@ def draw_board(screen, session, fonts, now, mouse=(-1, -1), hovered_cell=None, h
     label(screen, fonts["title"], "QUORIDOR", (44,26))
     label(screen, fonts["small"], MODES[session.config.mode], (253,43), t.MUTED)
     if session.winner is None:
-        for item in game_buttons(session):
+        for item in navigation_buttons(session):
             item.draw(screen,fonts,mouse)
     draw_cells(screen, fonts)
     if session.human_turn:
@@ -150,11 +160,14 @@ def draw_board(screen, session, fonts, now, mouse=(-1, -1), hovered_cell=None, h
             color = t.VALID if legal else t.MUTED
         else:
             action, detail, color = "Your turn", "Hover over a cell or wall groove.", t.TEXT
+    elif session.paused:
+        action, detail, color = "History paused", "Undo, redo or resume the match.", t.ACCENT
     else:
         action, detail, color = "Spectating" if session.ai_turn else "Match inactive", "Board input is disabled.", t.MUTED
     label(screen,fonts["heading"],action,(x+15,371),color)
     label(screen,fonts["body"],detail,(x+15,404),t.TEXT)
-    label(screen,fonts["tiny"],"Eval = current position score, not match wins",(x+15,442),t.MUTED)
+    for item in history_buttons(session):
+        item.draw(screen, fonts, mouse)
     panel(screen,(x,483,t.PANEL_W,151))
     label(screen,fonts["small"],"AI INSIGHTS  /  LAST COMPLETED MOVE",(x+15,495),t.MUTED)
     if session.last_ai_side is None:
@@ -170,12 +183,12 @@ def draw_board(screen, session, fonts, now, mouse=(-1, -1), hovered_cell=None, h
             label(screen,fonts["body"],val,(col+75,row-2))
     panel(screen,(x,647,t.PANEL_W,61))
     message=session.message
-    if session.active and session.ai_turn:
+    if session.active and session.ai_turn and not message.startswith("Match saved"):
         message="Computer thinking"+"."*(int(now*4)%3+1)
     ink=t.INVALID if session.failed or message.startswith("Illegal") else t.TEXT
     font=fonts["small"] if fonts["body"].size(message)[0] > t.PANEL_W-30 else fonts["body"]
     label(screen,font,message,(x+15,662),ink)
-    label(screen,fonts["tiny"],"Cyan / Player 1 walls   •   Amber / Player 2 walls",(BOARD_X,727),t.MUTED)
-    label(screen,fonts["tiny"],"Click cells to move  /  Click grooves to place walls",(x+t.PANEL_W,727),t.MUTED,"right")
+    # label(screen,fonts["tiny"],"Cyan / Player 1 walls   •   Amber / Player 2 walls",(BOARD_X,727),t.MUTED)
+    # label(screen,fonts["tiny"],"Click cells to move  /  Click grooves to place walls",(x+t.PANEL_W,727),t.MUTED,"right")
     if session.winner is not None:
         draw_game_over(screen,fonts,session,now,mouse)

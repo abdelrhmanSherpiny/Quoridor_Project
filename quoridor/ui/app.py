@@ -1,5 +1,6 @@
 """Pygame entry point; a scalable logical canvas and direct board input."""
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from time import perf_counter
 import pygame
 from quoridor.game.actions import MovePawn, PlaceWall
@@ -8,6 +9,7 @@ from . import theme as t
 from .components import button, hit
 from .menu import MatchConfig, change_setting, draw_menu, menu_buttons
 from .session import MatchSession
+from .persistence import save_match, load_match
 from .board import draw_board, game_buttons
 from .input_handler import mouse_to_cell, mouse_to_wall
 from .viewport import Viewport, LOGICAL_SIZE
@@ -34,6 +36,7 @@ def run():
     fonts = t.make_fonts()
     fps = pygame.time.Clock()
     config = MatchConfig()
+    menu_message = ""
     session = None
     generation = 0
     pending = None
@@ -96,9 +99,8 @@ def run():
                     if session is not None and generation == job_generation and session.active:
                         if session.state.current_player != side or not session.ai_turn:
                             session.fail("Unexpected AI turn. Restart match.",perf_counter())
-                        elif session.play(action,finished):
-                            session.ai_stats[side] = stats
-                            session.last_ai_side = side
+                        elif session.play(action,finished,metrics=stats):
+                            pass
                         elif session.winner is None:
                             session.fail("Invalid AI action. Restart match.",perf_counter())
                 except Exception as exc:
@@ -132,7 +134,21 @@ def run():
                         running = False
                         break
                     elif key == "start":
+                        menu_message = ""
                         new_match()
+                    elif key == "load":
+                        try:
+                            loaded = load_match()
+                        except (OSError, ValueError) as exc:
+                            print("Load error:", exc)
+                            menu_message = "No valid saved match found."
+                        else:
+                            generation += 1
+                            session = loaded
+                            config = replace(loaded.config)
+                            hover_orientation = None
+                            preview_key = None
+                            menu_message = ""
                     elif key is not None:
                         change_setting(config, key)
                     continue
@@ -142,6 +158,22 @@ def run():
                     go_menu()
                 elif key == "restart":
                     new_match()
+                elif key in ("undo", "redo"):
+                    changed = getattr(session, key)(perf_counter())
+                    if changed:
+                        # Ignore any result computed for the previous history position.
+                        generation += 1
+                        hover_orientation = None
+                        preview_key = None
+                elif key == "resume":
+                    session.resume(perf_counter(), worker_busy=pending is not None)
+                elif key == "save":
+                    try:
+                        save_match(session, perf_counter())
+                        session.message = "Match saved."
+                    except (OSError, ValueError) as exc:
+                        print("Save error:", exc)
+                        session.message = "Could not save match."
                 elif session.human_turn:
                     cell = mouse_to_cell(pos)
                     wall = mouse_to_wall(pos, hover_orientation)
@@ -157,7 +189,7 @@ def run():
             view = viewport()
             mouse = logical_mouse(pygame.mouse.get_pos())
             if session is None:
-                draw_menu(canvas,fonts,config,mouse)
+                draw_menu(canvas,fonts,config,mouse,menu_message)
             else:
                 if pending is None or not session.ai_turn:
                     session.check_timeout(perf_counter())
