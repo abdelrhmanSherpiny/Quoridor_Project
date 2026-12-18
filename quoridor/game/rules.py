@@ -29,56 +29,60 @@ def is_inside_board(position: Position) -> bool:
     )
 
 
+
 def is_edge_blocked(
     state: GameState,
     start: Position,
     end: Position,
 ) -> bool:
-    """
-    Check whether a wall blocks movement
-    between two orthogonally adjacent cells.
-    """
 
-    # if not is_inside_board(start) or not is_inside_board(end):
-    #     raise ValueError("Positions must be inside the board.")
+    if not is_inside_board(start) or not is_inside_board(end):
+        raise ValueError("Positions must be inside the board.")
 
-    row1, col1 = start
-    row2, col2 = end
+    r1, c1 = start
+    r2, c2 = end
 
-    # if abs(row1 - row2) + abs(col1 - col2) != 1:
-    #     raise ValueError("Positions must be orthogonally adjacent.")
+    if abs(r1 - r2) + abs(c1 - c2) != 1:
+        raise ValueError("Positions must be orthogonally adjacent.")
 
-    # Vertical movement: Up or Down
-    if col1 == col2:
-        boundary_row = min(row1, row2)
-        col = col1
+    # Vertical movement.
+    if c1 == c2:
 
-        for wall in state.walls:
-            wr, wc = wall.position
+        row = min(r1, r2)
+        col = c1
 
-            if (
-                wall.orientation == Orientation.HORIZONTAL
-                and wr == boundary_row
-                and col in (wc, wc + 1)
-            ):
-                return True
+        return (
+            Wall(
+                (row, col),
+                Orientation.HORIZONTAL,
+            ) in state.walls
 
-    # Horizontal movement: Left or Right
-    else:
-        boundary_col = min(col1, col2)
-        row = row1
+            or
 
-        for wall in state.walls:
-            wr, wc = wall.position
+            Wall(
+                (row, col - 1),
+                Orientation.HORIZONTAL,
+            ) in state.walls
+        )
 
-            if (
-                wall.orientation == Orientation.VERTICAL
-                and wc == boundary_col
-                and row in (wr, wr + 1)
-            ):
-                return True
+    # Horizontal movement.
+    row = r1
+    col = min(c1, c2)
 
-    return False
+    return (
+        Wall(
+            (row, col),
+            Orientation.VERTICAL,
+        ) in state.walls
+
+        or
+
+        Wall(
+            (row - 1, col),
+            Orientation.VERTICAL,
+        ) in state.walls
+    )
+
 
 
 def get_legal_pawn_moves(
