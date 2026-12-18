@@ -1,0 +1,2 @@
+positions,depth,average_minimax_nodes,average_alpha_beta_nodes,aggregate_node_reduction_pct,mean_position_reduction_pct,average_minimax_sec,average_alpha_beta_sec,aggregate_speedup,scores_matched
+20,2,10706.200000,529.000000,95.058938,94.990173,0.655188,0.077546,8.448997,20

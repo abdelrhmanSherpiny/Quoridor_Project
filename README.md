@@ -189,6 +189,41 @@ A controlled full-width comparison at depth 2 used 20 distinct reachable board p
 
 In the development benchmark of 100 distance queries, the tested Bitboard BFS implementation took 3.254 ms with cold-cache measurements versus 16.091 ms for the tested A* implementation (4.94× faster). All returned distances matched. These figures are implementation- and hardware-specific.
 
+<!-- BEGIN GENERATED EXPERIMENT FIGURES -->
+### Experiment visualizations
+
+Generated directly from the final CSV results using Pandas, NumPy and Matplotlib. Pilot and smoke-test data are excluded.
+
+![Tournament win rates across four matchups](assets/statistics/01_win_rates.png)
+
+![Hard AI weighted search depth by opponent](assets/statistics/03_search_depth.png)
+
+![Average minimax and alpha-beta node counts](assets/statistics/06_pruning_average_nodes.png)
+
+![Average minimax and alpha-beta search times](assets/statistics/07_pruning_average_time.png)
+
+<details>
+<summary>Additional statistical plots: match length, deadline compliance and per-position pruning</summary>
+
+![Game length distribution](assets/statistics/02_match_length.png)
+
+![Hard AI maximum move time per game](assets/statistics/04_deadline_compliance.png)
+
+![Nodes searched on each pruning position](assets/statistics/05_pruning_by_position.png)
+
+</details>
+
+[Statistical summary](experiments/results/statistics/statistics_summary.md) · [Matchup CSV](experiments/results/statistics/matchup_summary.csv) · [Hard CSV](experiments/results/statistics/hard_summary.csv) · [Pruning CSV](experiments/results/statistics/pruning_summary.csv)
+
+Regenerate the figures and tables without rerunning any AI games:
+
+```bash
+python -m pip install -r requirements-analysis.txt
+python -m experiments.analyze_results --update-readme
+```
+
+<!-- END GENERATED EXPERIMENT FIGURES -->
+
 ### Reproduce the experiments
 
 From the repository root:

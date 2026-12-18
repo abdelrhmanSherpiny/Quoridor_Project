@@ -1,0 +1,5 @@
+series,matchup,focal_agent,opponent,games,wins,losses,draws,win_rate_pct,p0_games,p0_wins,p1_games,p1_wins,mean_plies,median_plies,sd_plies,min_plies,max_plies,distinct_ply_counts,mean_duration_sec,total_duration_sec
+easy_vs_medium,Easy vs Medium,Medium,Easy (Greedy),50,50,0,0,100.000000,25,25,25,25,19.380000,14.500000,7.093803,14,31,6,1.065912,53.295600
+easy_vs_hard,Hard vs Greedy,Hard,Easy (Greedy),50,50,0,0,100.000000,25,25,25,25,22.420000,17.500000,9.996101,14,39,7,22.351256,1117.562800
+medium_vs_hard,Hard vs Medium,Hard,Medium,50,50,0,0,100.000000,25,25,25,25,62.260000,62.500000,2.431175,49,64,3,61.435032,3071.751600
+hard_vs_random,Hard vs Random,Hard,Random,50,50,0,0,100.000000,25,25,25,25,24.500000,20.000000,9.385725,14,42,21,24.420610,1221.030500

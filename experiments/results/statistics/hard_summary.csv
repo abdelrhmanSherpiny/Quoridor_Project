@@ -1,0 +1,5 @@
+opponent,games,moves,depth_sum,weighted_avg_depth,max_recorded_move_sec,over_2s_moves,interrupted_iterations_moves
+Greedy,50,573,2017,3.520070,1.958300,0,573
+Medium,50,1569,13230,8.432122,1.955400,0,1519
+Random,50,625,2616,4.185600,1.950800,0,625
+Overall,150,2767,17863,6.455728,1.958300,0,2717
