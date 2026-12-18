@@ -72,29 +72,32 @@ def test_invalid_player():
         shortest_path(state, 2)
 
 
+
+
 def test_wall_that_closes_all_paths_is_rejected():
 
-    existing_walls = [
-        Wall((4, 0), Orientation.HORIZONTAL),
-        Wall((4, 2), Orientation.HORIZONTAL),
-        Wall((4, 4), Orientation.HORIZONTAL),
-        Wall((4, 6), Orientation.HORIZONTAL),
-
-        Wall((0, 7), Orientation.VERTICAL),
-        Wall((2, 7), Orientation.VERTICAL),
-        Wall((4, 7), Orientation.VERTICAL),
-    ]
-
-    state = make_state(
-        (0, 4),
-        (8, 4),
-        existing_walls,
-        remaining=(3, 10),
+    existing_wall = Wall(
+        (0, 0),
+        Orientation.HORIZONTAL,
     )
 
-    final_wall = Wall((6, 7), Orientation.VERTICAL)
+    state = make_state(
+        (0, 0),
+        (8, 4),
+        walls=[existing_wall],
+        remaining=(9, 10),
+    )
 
-    # It passes structural validation.
+    final_wall = Wall(
+        (0, 1),
+        Orientation.VERTICAL,
+    )
+
+    # Both players have valid paths initially.
+    assert has_path(state, 0)
+    assert has_path(state, 1)
+
+    # The new wall is structurally valid.
     from quoridor.game.rules import (
         is_wall_placement_structurally_valid,
     )
@@ -103,7 +106,7 @@ def test_wall_that_closes_all_paths_is_rejected():
         state, final_wall
     )
 
-    # But it disconnects both players.
+    # But it traps player 0 completely.
     assert not is_wall_placement_valid(
         state, final_wall
     )
