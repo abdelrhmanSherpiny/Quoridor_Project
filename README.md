@@ -14,11 +14,13 @@ The game combines a rule-based engine, three difficulty levels, and a modern dar
 
 ## Screenshots and demo
 
-
+### Main Menu
 ![Main menu with mode, difficulty and time controls](assets/screenshots/main-menu.png) 
 
+### Human vs Computer
 ![Human versus Hard AI with colored walls and search insights](assets/screenshots/gameplay.png) 
 
+### Computer vs Computer
 ![Computer versus Computer spectator mode](assets/screenshots/spectator.png) 
 
 **Demo video:** Pending — replace this line with a public or accessible link to the 3–5 minute demonstration before submission.
@@ -194,6 +196,7 @@ In the development benchmark of 100 distance queries, the tested Bitboard BFS im
 
 Generated directly from the final CSV results using Pandas, NumPy and Matplotlib. Pilot and smoke-test data are excluded.
 
+
 ![Tournament win rates across four matchups](assets/statistics/01_win_rates.png)
 
 ![Hard AI weighted search depth by opponent](assets/statistics/03_search_depth.png)
@@ -204,7 +207,7 @@ Generated directly from the final CSV results using Pandas, NumPy and Matplotlib
 
 <details>
 <summary>Additional statistical plots: match length, deadline compliance and per-position pruning</summary>
-
+### Match Length Distribution
 ![Game length distribution](assets/statistics/02_match_length.png)
 
 ![Hard AI maximum move time per game](assets/statistics/04_deadline_compliance.png)
@@ -214,6 +217,16 @@ Generated directly from the final CSV results using Pandas, NumPy and Matplotlib
 </details>
 
 [Statistical summary](experiments/results/statistics/statistics_summary.md) · [Matchup CSV](experiments/results/statistics/matchup_summary.csv) · [Hard CSV](experiments/results/statistics/hard_summary.csv) · [Pruning CSV](experiments/results/statistics/pruning_summary.csv)
+
+### Key Findings
+
+- Hard AI won 100% of games against Random, Greedy, and Medium in the recorded tournament.
+- Medium AI won 100% of games against Easy.
+- Across 2,767 Hard AI moves, no recorded move exceeded the 2.0-second deadline.
+- The move-weighted average completed search depth of Hard AI was 6.456 plies.
+- Alpha-beta pruning reduced the average number of explored nodes from 10,706.2 to 529.0.
+- This corresponds to a 95.06% reduction in search work and an 8.45× speedup in execution time.
+
 
 Regenerate the figures and tables without rerunning any AI games:
 
