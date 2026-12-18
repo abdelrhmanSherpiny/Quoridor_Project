@@ -1,11 +1,10 @@
 """Visual tokens and shared board geometry."""
 import pygame
 
-WINDOW_WIDTH, WINDOW_HEIGHT = 1160, 760
-BOARD_X, BOARD_Y = 44, 100
-CELL_SIZE, GAP = 60, 8
-STEP = CELL_SIZE + GAP
-BOARD_WIDTH = 9 * CELL_SIZE + 8 * GAP
+from .viewport import LOGICAL_SIZE
+from .input_handler import BOARD_X, BOARD_Y, CELL_SIZE, GAP, STEP, BOARD_WIDTH
+
+WINDOW_WIDTH, WINDOW_HEIGHT = LOGICAL_SIZE
 PANEL_X, PANEL_W = 678, 438
 
 BG = (12, 19, 33)

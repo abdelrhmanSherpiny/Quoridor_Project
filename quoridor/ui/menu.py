@@ -68,7 +68,7 @@ def change_setting(config, key):
     return True
 
 
-def draw_menu(screen, fonts, config):
+def draw_menu(screen, fonts, config, mouse=(-1, -1)):
     screen.fill(t.BG)
     pygame.draw.rect(screen, t.ACCENT, (44, 46, 5, 66), border_radius=2)
     label(screen, fonts["small"], "CLASSICAL AI  /  STRATEGY GAME", (64, 38), t.ACCENT)
@@ -85,5 +85,5 @@ def draw_menu(screen, fonts, config):
         label(screen, fonts["small"], role, (x+450, 307), t.MUTED, "right")
     label(screen, fonts["heading"], "03  Time control", (86, 426))
     for item in menu_buttons(config):
-        item.draw(screen, fonts, pygame.mouse.get_pos())
-    label(screen, fonts["small"], "Enter to start  /  Esc to exit", (580, 721), t.MUTED, "center")
+        item.draw(screen, fonts, mouse)
+    label(screen, fonts["small"], "Choose your settings and click Start Match", (580, 721), t.MUTED, "center")

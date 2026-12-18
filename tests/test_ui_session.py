@@ -70,8 +70,20 @@ def test_menu_human_vs_computer_config():
 
 
 def test_mouse_geometry():
-    assert mouse_to_cell((BOARD_X+CELL_SIZE//2, BOARD_Y+CELL_SIZE//2)) == (0,0)
-    assert mouse_to_cell((BOARD_X+STEP+CELL_SIZE//2, BOARD_Y+STEP+CELL_SIZE//2)) == (1,1)
+    assert mouse_to_cell((BOARD_X+CELL_SIZE//2, BOARD_Y+CELL_SIZE//2)) == (8,0)
+    assert mouse_to_cell((BOARD_X+STEP+CELL_SIZE//2, BOARD_Y+STEP+CELL_SIZE//2)) == (7,1)
     assert mouse_to_cell((BOARD_X+CELL_SIZE, BOARD_Y)) is None
     center = (BOARD_X+3*STEP+CELL_SIZE+GAP//2, BOARD_Y+4*STEP+CELL_SIZE+GAP//2)
-    assert mouse_to_wall(center, Orientation.HORIZONTAL) == Wall((4,3),Orientation.HORIZONTAL)
+    assert mouse_to_wall(center, Orientation.HORIZONTAL) == Wall((3,3),Orientation.HORIZONTAL)
+
+
+def test_live_position_score_updates_only_after_legal_action():
+    match = MatchSession(MatchConfig())
+    match.start(0)
+    assert match.position_score == 0
+    assert not match.play(MovePawn((0, 4)), 1)
+    assert match.position_score == 0
+    assert match.play(MovePawn((1, 4)), 2)
+    assert match.position_score == 100
+    assert match.play(MovePawn((7, 4)), 3)
+    assert match.position_score == 0

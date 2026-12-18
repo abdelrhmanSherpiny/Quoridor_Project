@@ -7,18 +7,18 @@ from quoridor.game.rules import get_legal_pawn_moves
 from . import theme as t
 from .theme import BOARD_X, BOARD_Y, BOARD_WIDTH, CELL_SIZE, GAP, STEP, WINDOW_WIDTH, WINDOW_HEIGHT
 from .components import button, label, panel
-from .input_handler import mouse_to_cell, mouse_to_wall
+from .input_handler import display_cell, display_wall_anchor
 from .match_clock import format_clock
 from .menu import MODES
 
 
 def cell_rect(position):
-    r, c = position
+    r, c = display_cell(position)
     return pygame.Rect(BOARD_X+c*STEP, BOARD_Y+r*STEP, CELL_SIZE, CELL_SIZE)
 
 
 def wall_rect(wall):
-    r, c = wall.position
+    r, c = display_wall_anchor(wall.position)
     if wall.orientation == Orientation.HORIZONTAL:
         return pygame.Rect(BOARD_X+c*STEP, BOARD_Y+r*STEP+CELL_SIZE, 2*CELL_SIZE+GAP, GAP)
     return pygame.Rect(BOARD_X+c*STEP+CELL_SIZE, BOARD_Y+r*STEP, GAP, 2*CELL_SIZE+GAP)
@@ -27,13 +27,6 @@ def wall_rect(wall):
 def game_buttons(session):
     buttons = [button("menu", "Main menu", (872, 27, 132, 42)),
                button("restart", "Restart", (1014, 27, 102, 42))]
-    can_play = session.human_turn
-    x = t.PANEL_X+15
-    buttons += [
-        button("move", "Move pawn [M]", (x, 365, 196, 39), selected=session.mode=="move", enabled=can_play),
-        button("wall", "Place wall [W]", (x+208, 365, 196, 39), selected=session.mode=="wall", enabled=can_play),
-        button("rotate", "Rotate [R]", (x, 414, 196, 39), enabled=can_play),
-    ]
     if session.winner is not None:
         # Only the overlay's buttons should accept input while it is visible.
         return [button("restart", "Play again", (BOARD_X+65, BOARD_Y+337, 226, 46), primary=True),
@@ -56,8 +49,8 @@ def draw_cells(screen, fonts):
         label(screen, fonts["tiny"], chr(65+c), (cell_rect((0,c)).centerx, BOARD_Y-28), t.MUTED, "center")
     for r in range(BOARD_SIZE):
         label(screen, fonts["tiny"], r+1, (BOARD_X-24, cell_rect((r,0)).centery-7), t.MUTED, "center")
-    pygame.draw.line(screen, t.PLAYER_COLORS[1], (BOARD_X,BOARD_Y-4), (BOARD_X+BOARD_WIDTH,BOARD_Y-4), 2)
-    pygame.draw.line(screen, t.PLAYER_COLORS[0], (BOARD_X,BOARD_Y+BOARD_WIDTH+4), (BOARD_X+BOARD_WIDTH,BOARD_Y+BOARD_WIDTH+4), 2)
+    pygame.draw.line(screen, t.PLAYER_COLORS[0], (BOARD_X,BOARD_Y-4), (BOARD_X+BOARD_WIDTH,BOARD_Y-4), 2)
+    pygame.draw.line(screen, t.PLAYER_COLORS[1], (BOARD_X,BOARD_Y+BOARD_WIDTH+4), (BOARD_X+BOARD_WIDTH,BOARD_Y+BOARD_WIDTH+4), 2)
 
 
 def draw_pawns(screen, state):
@@ -81,7 +74,7 @@ def draw_walls(screen, session):
 
 
 def draw_player_card(screen, fonts, session, side, now):
-    x,y,w,h = t.PANEL_X, 101+side*116, t.PANEL_W, 106
+    x,y,w,h = t.PANEL_X, 101+(1-side)*116, t.PANEL_W, 106
     color = t.PLAYER_COLORS[side]
     current = session.active and session.state.current_player == side
     panel(screen, (x,y,w,h), t.SURFACE, color if current else t.BORDER)
@@ -95,13 +88,16 @@ def draw_player_card(screen, fonts, session, side, now):
     if time_left is not None and time_left < 15:
         clock_color = t.INVALID
     label(screen, fonts["clock"], format_clock(time_left), (x+w-17,y+12), clock_color, "right")
+    score = session.position_score if side == 0 else -session.position_score
+    score = 0 if score == 0 else score
+    label(screen, fonts["small"], f"Eval {score:+,.0f}", (x+w-17,y+48), color, "right")
     walls = session.state.remaining_walls[side]
     for i in range(10):
         pygame.draw.rect(screen, color if i<walls else t.BORDER, (x+19+i*17,y+76,12,12), border_radius=3)
     label(screen, fonts["small"], f"{walls}/10 walls", (x+w-17,y+73), t.MUTED, "right")
 
 
-def draw_game_over(screen, fonts, session, now):
+def draw_game_over(screen, fonts, session, now, mouse):
     dim = pygame.Surface((BOARD_WIDTH,BOARD_WIDTH), pygame.SRCALPHA)
     dim.fill((7,13,25,185))
     screen.blit(dim, (BOARD_X,BOARD_Y))
@@ -111,41 +107,54 @@ def draw_game_over(screen, fonts, session, now):
     label(screen, fonts["title"], f"{session.config.player_name(session.winner)} wins!", (BOARD_X+BOARD_WIDTH//2,y+55), t.PLAYER_COLORS[session.winner], "center")
     label(screen, fonts["body"], session.result_reason, (BOARD_X+BOARD_WIDTH//2,y+108), t.TEXT, "center")
     for item in game_buttons(session):
-        item.draw(screen, fonts, pygame.mouse.get_pos())
+        item.draw(screen, fonts, mouse)
 
 
-def draw_board(screen, session, fonts, now):
+def draw_board(screen, session, fonts, now, mouse=(-1, -1), hovered_cell=None, hovered_wall=None, wall_valid=False):
     screen.fill(t.BG)
-    mouse = pygame.mouse.get_pos()
     label(screen, fonts["title"], "QUORIDOR", (44,26))
     label(screen, fonts["small"], MODES[session.config.mode], (253,43), t.MUTED)
     if session.winner is None:
-        for item in game_buttons(session)[:2]:
+        for item in game_buttons(session):
             item.draw(screen,fonts,mouse)
     draw_cells(screen, fonts)
-    if session.human_turn and session.mode == "move":
-        hovered = mouse_to_cell(mouse)
-        for dest in get_legal_pawn_moves(session.state,session.state.current_player):
+    if session.human_turn:
+        moves = get_legal_pawn_moves(session.state,session.state.current_player)
+        for dest in moves:
             rect = cell_rect(dest)
-            if dest == hovered:
-                pygame.draw.rect(screen,t.VALID,rect,width=2,border_radius=7)
+            if dest == hovered_cell:
+                pygame.draw.rect(screen,t.VALID,rect,width=3,border_radius=7)
             pygame.draw.circle(screen,t.VALID,rect.center,8)
     draw_walls(screen,session)
-    if session.human_turn and session.mode == "wall":
-        wall = mouse_to_wall(mouse,session.orientation)
-        if wall is not None:
-            color = t.VALID if is_legal_action(session.state,PlaceWall(wall)) else t.INVALID
-            pygame.draw.rect(screen,color,wall_rect(wall),border_radius=3)
+    if session.human_turn and hovered_wall is not None:
+        rect = wall_rect(hovered_wall)
+        color = t.PLAYER_COLORS[session.state.current_player] if wall_valid else t.INVALID
+        # A high-contrast outline distinguishes the live preview from placed walls.
+        pygame.draw.rect(screen,t.VALID if wall_valid else t.INVALID,rect.inflate(4,4),border_radius=4)
+        pygame.draw.rect(screen,color,rect,border_radius=3)
     draw_pawns(screen,session.state)
     for side in (0,1):
         draw_player_card(screen,fonts,session,side,now)
     x=t.PANEL_X
     panel(screen,(x,333,t.PANEL_W,137))
-    label(screen,fonts["small"],"TURN CONTROLS",(x+15,341),t.MUTED)
-    if session.winner is None:
-        for item in game_buttons(session)[2:]:
-            item.draw(screen,fonts,mouse)
-    label(screen,fonts["small"],session.orientation.value.title()+" wall",(x+223,426),t.MUTED)
+    label(screen,fonts["small"],"DIRECT BOARD CONTROLS",(x+15,345),t.MUTED)
+    if session.human_turn:
+        if hovered_wall is not None:
+            action = hovered_wall.orientation.value.title()+" wall"
+            detail = "Click to place" if wall_valid else "Blocked or illegal placement"
+            color = t.VALID if wall_valid else t.INVALID
+        elif hovered_cell is not None:
+            action = "Move pawn"
+            legal = hovered_cell in moves
+            detail = "Click to move" if legal else "Choose a highlighted cell"
+            color = t.VALID if legal else t.MUTED
+        else:
+            action, detail, color = "Your turn", "Hover over a cell or wall groove.", t.TEXT
+    else:
+        action, detail, color = "Spectating" if session.ai_turn else "Match inactive", "Board input is disabled.", t.MUTED
+    label(screen,fonts["heading"],action,(x+15,371),color)
+    label(screen,fonts["body"],detail,(x+15,404),t.TEXT)
+    label(screen,fonts["tiny"],"Eval = current position score, not match wins",(x+15,442),t.MUTED)
     panel(screen,(x,483,t.PANEL_W,151))
     label(screen,fonts["small"],"AI INSIGHTS  /  LAST COMPLETED MOVE",(x+15,495),t.MUTED)
     if session.last_ai_side is None:
@@ -162,15 +171,11 @@ def draw_board(screen, session, fonts, now):
     panel(screen,(x,647,t.PANEL_W,61))
     message=session.message
     if session.active and session.ai_turn:
-        # Animated dots are cheap and do not touch the search worker.
         message="Computer thinking"+"."*(int(now*4)%3+1)
     ink=t.INVALID if session.failed or message.startswith("Illegal") else t.TEXT
-    if fonts["body"].size(message)[0] > t.PANEL_W-30:
-        font=fonts["small"]
-    else:
-        font=fonts["body"]
+    font=fonts["small"] if fonts["body"].size(message)[0] > t.PANEL_W-30 else fonts["body"]
     label(screen,font,message,(x+15,662),ink)
     label(screen,fonts["tiny"],"Cyan / Player 1 walls   •   Amber / Player 2 walls",(BOARD_X,727),t.MUTED)
-    label(screen,fonts["tiny"],"N restart  /  Esc main menu",(x+t.PANEL_W,727),t.MUTED,"right")
+    label(screen,fonts["tiny"],"Click cells to move  /  Click grooves to place walls",(x+t.PANEL_W,727),t.MUTED,"right")
     if session.winner is not None:
-        draw_game_over(screen,fonts,session,now)
+        draw_game_over(screen,fonts,session,now,mouse)
