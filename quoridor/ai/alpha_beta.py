@@ -1,14 +1,29 @@
 
 from math import inf
 
-from quoridor.game.state import GameState
+from quoridor.game.state import (
+    BOARD_SIZE,
+    GameState,
+    Wall,
+    Orientation,
+)
 
-from quoridor.game.actions import Action
+from quoridor.game.actions import (
+    Action,
+    MovePawn,
+    PlaceWall,
+)
 
 from quoridor.game.engine import (
     apply_action,
     get_legal_actions,
     is_terminal,
+)
+
+from quoridor.game.rules import get_legal_pawn_moves
+
+from quoridor.game.pathfinding import (
+    is_wall_placement_valid,
 )
 
 from .minimax import get_search_actions
@@ -22,10 +37,22 @@ from .evaluation import (
 from .move_ordering import order_actions
 
 
+def new_stats() -> dict:
+
+    return {
+        "nodes": 0,
+        "cutoffs": 0,
+        "skipped_candidates": 0,
+        "wall_checks": 0,
+        "pruned_actions": 0,
+    }
+
+
 def generate_actions(
     state: GameState,
     max_wall_actions: int | None,
 ) -> list[Action]:
+    """Generate fully validated actions."""
 
     if max_wall_actions is None:
         return get_legal_actions(state)
@@ -34,6 +61,104 @@ def generate_actions(
         state,
         max_wall_actions,
     )
+
+
+def ordered_candidates(
+    state: GameState,
+    max_wall_actions: int | None = None,
+) -> list[Action]:
+    """
+    Full-width mode generates unvalidated wall candidates.
+
+    Selective mode preserves the existing candidate policy.
+    """
+
+    if is_terminal(state):
+        return []
+
+    if max_wall_actions is not None:
+
+        return order_actions(
+            state,
+            get_search_actions(
+                state,
+                max_wall_actions,
+            ),
+        )
+
+    player = state.current_player
+
+    candidates: list[Action] = [
+        MovePawn(destination)
+        for destination in get_legal_pawn_moves(
+            state, player
+        )
+    ]
+
+    if state.remaining_walls[player] > 0:
+
+        for row in range(BOARD_SIZE - 1):
+
+            for col in range(BOARD_SIZE - 1):
+
+                for orientation in Orientation:
+
+                    candidates.append(
+                        PlaceWall(
+                            Wall(
+                                (row, col),
+                                orientation,
+                            )
+                        )
+                    )
+
+    return order_actions(state, candidates)
+
+
+def candidate_is_legal(
+    state: GameState,
+    action: Action,
+    max_wall_actions: int | None,
+    stats: dict,
+) -> bool:
+
+    # Selective candidates are already validated.
+    if max_wall_actions is not None:
+        return True
+
+    # Pawn moves are already legal.
+    if isinstance(action, MovePawn):
+        return True
+
+    # Validate walls only when needed.
+    if isinstance(action, PlaceWall):
+
+        stats["wall_checks"] = (
+            stats.get("wall_checks", 0) + 1
+        )
+
+        return is_wall_placement_valid(
+            state,
+            action.wall,
+        )
+
+    return False
+
+
+def record_cutoff(
+    stats: dict,
+    remaining: int,
+):
+
+    stats["cutoffs"] = stats.get("cutoffs", 0) + 1
+
+    stats["skipped_candidates"] = (
+        stats.get("skipped_candidates", 0)
+        + remaining
+    )
+
+    # Compatibility with previous benchmarks.
+    stats["pruned_actions"] = stats["skipped_candidates"]
 
 
 def alpha_beta(
@@ -46,23 +171,12 @@ def alpha_beta(
     max_wall_actions: int | None = None,
     stats: dict | None = None,
 ) -> float:
-    """
-    Minimax with Alpha-Beta pruning.
-
-    None means full-width legal action generation.
-    An integer enables optional selective search.
-    """
 
     if stats is None:
-        stats = {
-            "nodes": 0,
-            "cutoffs": 0,
-            "pruned_actions": 0,
-        }
+        stats = new_stats()
 
-    stats["nodes"] += 1
+    stats["nodes"] = stats.get("nodes", 0) + 1
 
-    # Terminal state.
     if is_terminal(state):
 
         score = evaluate_state(
@@ -76,8 +190,7 @@ def alpha_beta(
 
         return score - depth
 
-    # Search depth reached.
-    if depth == 0:
+    if depth <= 0:
 
         return evaluate_state(
             state,
@@ -85,96 +198,140 @@ def alpha_beta(
             weights,
         )
 
-    actions = generate_actions(
+    candidates = ordered_candidates(
         state,
         max_wall_actions,
     )
-
-    if not actions:
-        return evaluate_state(
-            state,
-            perspective,
-            weights,
-        )
-
-    # Improve pruning by searching promising moves first.
-    actions = order_actions(state, actions)
 
     maximizing = (
         state.current_player == perspective
     )
 
-    if maximizing:
+    value = -inf if maximizing else inf
 
-        value = -inf
+    found_legal_action = False
 
-        for index, action in enumerate(actions):
+    for index, action in enumerate(candidates):
 
-            child = apply_action(state, action)
+        if not candidate_is_legal(
+            state,
+            action,
+            max_wall_actions,
+            stats,
+        ):
+            continue
 
-            score = alpha_beta(
-                child,
-                depth - 1,
-                perspective,
-                alpha,
-                beta,
-                weights,
-                max_wall_actions,
-                stats,
-            )
+        found_legal_action = True
+
+        child = apply_action(state, action)
+
+        score = alpha_beta(
+            child,
+            depth - 1,
+            perspective,
+            alpha,
+            beta,
+            weights,
+            max_wall_actions,
+            stats,
+        )
+
+        if maximizing:
 
             value = max(value, score)
-
             alpha = max(alpha, value)
 
-            # Beta cutoff.
-            if alpha >= beta:
-
-                stats["cutoffs"] += 1
-
-                stats["pruned_actions"] += (
-                    len(actions) - index - 1
-                )
-
-                break
-
-        return value
-
-    else:
-
-        value = inf
-
-        for index, action in enumerate(actions):
-
-            child = apply_action(state, action)
-
-            score = alpha_beta(
-                child,
-                depth - 1,
-                perspective,
-                alpha,
-                beta,
-                weights,
-                max_wall_actions,
-                stats,
-            )
+        else:
 
             value = min(value, score)
-
             beta = min(beta, value)
 
-            # Alpha cutoff.
-            if alpha >= beta:
+        if alpha >= beta:
 
-                stats["cutoffs"] += 1
+            record_cutoff(
+                stats,
+                len(candidates) - index - 1,
+            )
 
-                stats["pruned_actions"] += (
-                    len(actions) - index - 1
-                )
+            break
 
-                break
+    if not found_legal_action:
 
-        return value
+        return evaluate_state(
+            state,
+            perspective,
+            weights,
+        )
+
+    return value
+
+
+def search_root(
+    state: GameState,
+    depth: int,
+    weights: EvaluationWeights = DEFAULT_WEIGHTS,
+    max_wall_actions: int | None = None,
+    stats: dict | None = None,
+) -> tuple[Action, float]:
+
+    if depth < 1:
+        raise ValueError("Depth must be positive.")
+
+    if is_terminal(state):
+        raise ValueError("Game is already finished.")
+
+    if stats is None:
+        stats = new_stats()
+
+    stats["nodes"] = stats.get("nodes", 0) + 1
+
+    perspective = state.current_player
+
+    candidates = ordered_candidates(
+        state,
+        max_wall_actions,
+    )
+
+    best_action = None
+    best_score = -inf
+
+    alpha = -inf
+    beta = inf
+
+    for action in candidates:
+
+        if not candidate_is_legal(
+            state,
+            action,
+            max_wall_actions,
+            stats,
+        ):
+            continue
+
+        child = apply_action(state, action)
+
+        score = alpha_beta(
+            child,
+            depth - 1,
+            perspective,
+            alpha,
+            beta,
+            weights,
+            max_wall_actions,
+            stats,
+        )
+
+        if best_action is None or score > best_score:
+
+            best_action = action
+            best_score = score
+
+        alpha = max(alpha, best_score)
+
+    if best_action is None:
+        raise ValueError("No legal actions available.")
+
+    return best_action, best_score
 
 
 class AlphaBetaPlayer:
@@ -196,6 +353,8 @@ class AlphaBetaPlayer:
         self.last_nodes = 0
         self.last_cutoffs = 0
         self.last_pruned_actions = 0
+        self.last_skipped_candidates = 0
+        self.last_wall_checks = 0
         self.last_score = None
 
     def choose_action(
@@ -203,58 +362,28 @@ class AlphaBetaPlayer:
         state: GameState,
     ) -> Action:
 
-        if is_terminal(state):
-            raise ValueError("Game is already finished.")
+        stats = new_stats()
 
-        perspective = state.current_player
-
-        actions = generate_actions(
+        action, score = search_root(
             state,
+            self.depth,
+            self.weights,
             self.max_wall_actions,
+            stats,
         )
-
-        if not actions:
-            raise ValueError("No legal actions available.")
-
-        actions = order_actions(state, actions)
-
-        best_action = actions[0]
-        best_score = -inf
-
-        alpha = -inf
-        beta = inf
-
-        stats = {
-            "nodes": 1,
-            "cutoffs": 0,
-            "pruned_actions": 0,
-        }
-
-        for action in actions:
-
-            child = apply_action(state, action)
-
-            score = alpha_beta(
-                child,
-                self.depth - 1,
-                perspective,
-                alpha,
-                beta,
-                self.weights,
-                self.max_wall_actions,
-                stats,
-            )
-
-            if score > best_score:
-
-                best_score = score
-                best_action = action
-
-            alpha = max(alpha, best_score)
 
         self.last_nodes = stats["nodes"]
         self.last_cutoffs = stats["cutoffs"]
-        self.last_pruned_actions = stats["pruned_actions"]
-        self.last_score = best_score
+        self.last_score = score
 
-        return best_action
+        self.last_skipped_candidates = (
+            stats["skipped_candidates"]
+        )
+
+        self.last_wall_checks = stats["wall_checks"]
+
+        self.last_pruned_actions = (
+            stats["pruned_actions"]
+        )
+
+        return action

@@ -21,6 +21,24 @@ from quoridor.ai.alpha_beta import (
 
 from quoridor.ai.move_ordering import order_actions
 
+from quoridor.ai.alpha_beta import (
+    ordered_candidates,
+    candidate_is_legal,
+    new_stats,
+)
+
+from quoridor.ai.minimax import MinimaxPlayer
+
+from quoridor.game.actions import (
+    MovePawn,
+    PlaceWall,
+)
+
+from quoridor.game.state import (
+    Wall,
+    Orientation,
+)
+
 
 def make_state(
     p0=(0, 4),
@@ -154,3 +172,112 @@ def test_invalid_depth():
 
     with pytest.raises(ValueError):
         AlphaBetaPlayer(depth=0)
+
+
+
+def test_lazy_candidates_preserve_all_legal_actions():
+
+    state = initial_state()
+
+    state = apply_action(
+        state,
+        PlaceWall(
+            Wall((3, 3), Orientation.HORIZONTAL)
+        ),
+    )
+
+    candidates = ordered_candidates(
+        state,
+        max_wall_actions=None,
+    )
+
+    stats = new_stats()
+
+    legal_candidates = [
+        action
+        for action in candidates
+        if candidate_is_legal(
+            state,
+            action,
+            None,
+            stats,
+        )
+    ]
+
+    assert set(legal_candidates) == set(
+        get_legal_actions(state)
+    )
+
+
+def test_lazy_alpha_beta_matches_full_minimax():
+
+    state = initial_state()
+
+    plain = MinimaxPlayer(
+        depth=2,
+        max_wall_actions=None,
+    )
+
+    pruned = AlphaBetaPlayer(
+        depth=2,
+        max_wall_actions=None,
+    )
+
+    plain.choose_action(state)
+    action = pruned.choose_action(state)
+
+    assert plain.last_score == pruned.last_score
+
+    assert is_legal_action(state, action)
+
+    assert pruned.last_nodes < plain.last_nodes
+
+
+def test_lazy_alpha_beta_matches_midgame_minimax():
+
+    state = initial_state()
+
+    state = apply_action(
+        state,
+        MovePawn((1, 4)),
+    )
+
+    state = apply_action(
+        state,
+        PlaceWall(
+            Wall((2, 4), Orientation.HORIZONTAL)
+        ),
+    )
+
+    plain = MinimaxPlayer(
+        depth=2,
+        max_wall_actions=None,
+    )
+
+    pruned = AlphaBetaPlayer(
+        depth=2,
+        max_wall_actions=None,
+    )
+
+    plain.choose_action(state)
+    action = pruned.choose_action(state)
+
+    assert plain.last_score == pruned.last_score
+
+    assert is_legal_action(state, action)
+
+
+def test_lazy_search_records_wall_checks():
+
+    state = initial_state()
+
+    ai = AlphaBetaPlayer(
+        depth=2,
+        max_wall_actions=None,
+    )
+
+    ai.choose_action(state)
+
+    assert ai.last_wall_checks > 0
+
+    assert ai.last_skipped_candidates > 0
