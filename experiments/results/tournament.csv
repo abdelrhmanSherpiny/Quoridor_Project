@@ -1,0 +1,9 @@
+series,game,seed,p0_agent,p1_agent,winner_side,winner_agent,plies,draw,draw_reason,duration_sec,hard_moves,hard_depth_sum,hard_avg_depth,hard_timeout_moves,hard_max_move_sec,hard_over_2s_moves
+easy_vs_medium,1,42,easy,medium,1,medium,14,False,,0.827,0,0,,0,0.0,0
+easy_vs_medium,2,43,medium,easy,0,medium,15,False,,0.9488,0,0,,0,0.0,0
+easy_vs_hard,1,10042,easy,hard,1,hard,14,False,,0.6333,7,14,2.0,7,0.0906,0
+easy_vs_hard,2,10043,hard,easy,0,hard,23,False,,1.0845,12,21,1.75,12,0.0906,0
+medium_vs_hard,1,20042,medium,hard,1,hard,54,False,,4.5753,27,51,1.889,27,0.0908,0
+medium_vs_hard,2,20043,hard,medium,0,hard,77,False,,6.1496,39,224,5.744,39,0.0904,0
+hard_vs_random,1,30042,hard,random,0,hard,15,False,,0.7327,8,12,1.5,8,0.0905,0
+hard_vs_random,2,30043,random,hard,1,hard,20,False,,0.9213,10,18,1.8,10,0.0905,0

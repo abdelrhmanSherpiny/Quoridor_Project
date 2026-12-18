@@ -63,15 +63,15 @@ FIELDNAMES = [
 
 def create_agent(
     name,
-    hard_time_limit=1.9,
+    hard_time_limit=2.0,
     medium_wall_limit=8,
+    seed=None,
 ):
-
     if name == "random":
-        return RandomPlayer()
+        return RandomPlayer(seed=seed)
 
     if name == "easy":
-        return GreedyPlayer()
+        return GreedyPlayer(seed=seed)
 
     if name == "medium":
         return MinimaxPlayer(
@@ -112,7 +112,7 @@ def play_game(
     p1_name,
     seed,
     max_plies=300,
-    hard_time_limit=1.9,
+    hard_time_limit=2,
     medium_wall_limit=8,
 ):
 
@@ -123,11 +123,13 @@ def play_game(
             p0_name,
             hard_time_limit,
             medium_wall_limit,
+            seed=seed * 2,
         ),
         1: create_agent(
             p1_name,
             hard_time_limit,
             medium_wall_limit,
+            seed=seed * 2 + 1,
         ),
     }
 
@@ -393,7 +395,7 @@ def main():
     parser.add_argument(
         "--hard-time-limit",
         type=float,
-        default=1.9,
+        default=2,
     )
 
     parser.add_argument(
@@ -445,6 +447,7 @@ def main():
         "w",
         newline="",
         encoding="utf-8",
+        buffering=1,
     ) as file:
 
         writer = csv.DictWriter(

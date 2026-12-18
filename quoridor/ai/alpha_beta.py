@@ -36,6 +36,7 @@ from .evaluation import (
 
 from .move_ordering import order_actions
 
+from time import perf_counter
 
 def new_stats() -> dict:
 
@@ -161,6 +162,7 @@ def record_cutoff(
     stats["pruned_actions"] = stats["skipped_candidates"]
 
 
+
 def alpha_beta(
     state: GameState,
     depth: int,
@@ -170,7 +172,11 @@ def alpha_beta(
     weights: EvaluationWeights = DEFAULT_WEIGHTS,
     max_wall_actions: int | None = None,
     stats: dict | None = None,
+    *,
+    deadline: float | None = None,
 ) -> float:
+
+    check_deadline(deadline)
 
     if stats is None:
         stats = new_stats()
@@ -180,28 +186,27 @@ def alpha_beta(
     if is_terminal(state):
 
         score = evaluate_state(
-            state,
-            perspective,
-            weights,
+            state, perspective, weights
         )
 
-        if score > 0:
-            return score + depth
-
-        return score - depth
+        return (
+            score + depth
+            if score > 0
+            else score - depth
+        )
 
     if depth <= 0:
 
         return evaluate_state(
-            state,
-            perspective,
-            weights,
+            state, perspective, weights
         )
 
     candidates = ordered_candidates(
         state,
         max_wall_actions,
     )
+
+    check_deadline(deadline)
 
     maximizing = (
         state.current_player == perspective
@@ -213,6 +218,8 @@ def alpha_beta(
 
     for index, action in enumerate(candidates):
 
+        check_deadline(deadline)
+
         if not candidate_is_legal(
             state,
             action,
@@ -222,6 +229,8 @@ def alpha_beta(
             continue
 
         found_legal_action = True
+
+        check_deadline(deadline)
 
         child = apply_action(state, action)
 
@@ -234,6 +243,7 @@ def alpha_beta(
             weights,
             max_wall_actions,
             stats,
+            deadline=deadline,
         )
 
         if maximizing:
@@ -255,12 +265,12 @@ def alpha_beta(
 
             break
 
+    check_deadline(deadline)
+
     if not found_legal_action:
 
         return evaluate_state(
-            state,
-            perspective,
-            weights,
+            state, perspective, weights
         )
 
     return value
@@ -334,6 +344,94 @@ def search_root(
     return best_action, best_score
 
 
+def search_root(
+    state: GameState,
+    depth: int,
+    weights: EvaluationWeights = DEFAULT_WEIGHTS,
+    max_wall_actions: int | None = None,
+    stats: dict | None = None,
+    *,
+    deadline: float | None = None,
+    preferred_action: Action | None = None,
+) -> tuple[Action, float]:
+
+    check_deadline(deadline)
+
+    if depth < 1:
+        raise ValueError("Depth must be positive.")
+
+    if is_terminal(state):
+        raise ValueError("Game is already finished.")
+
+    if stats is None:
+        stats = new_stats()
+
+    stats["nodes"] = stats.get("nodes", 0) + 1
+
+    perspective = state.current_player
+
+    candidates = ordered_candidates(
+        state,
+        max_wall_actions,
+    )
+
+    # Search the previous iteration's best move first.
+    if preferred_action in candidates:
+
+        candidates.remove(preferred_action)
+        candidates.insert(0, preferred_action)
+
+    check_deadline(deadline)
+
+    best_action = None
+    best_score = -inf
+
+    alpha = -inf
+    beta = inf
+
+    for action in candidates:
+
+        check_deadline(deadline)
+
+        if not candidate_is_legal(
+            state,
+            action,
+            max_wall_actions,
+            stats,
+        ):
+            continue
+
+        check_deadline(deadline)
+
+        child = apply_action(state, action)
+
+        score = alpha_beta(
+            child,
+            depth - 1,
+            perspective,
+            alpha,
+            beta,
+            weights,
+            max_wall_actions,
+            stats,
+            deadline=deadline,
+        )
+
+        if best_action is None or score > best_score:
+
+            best_action = action
+            best_score = score
+
+        alpha = max(alpha, best_score)
+
+    check_deadline(deadline)
+
+    if best_action is None:
+        raise ValueError("No legal actions available.")
+
+    return best_action, best_score
+
+
 class AlphaBetaPlayer:
 
     def __init__(
@@ -387,3 +485,13 @@ class AlphaBetaPlayer:
         )
 
         return action
+
+class SearchTimeout(Exception):
+    """Raised when the search reaches its deadline."""
+
+
+def check_deadline(deadline: float | None) -> None:
+
+    if deadline is not None:
+        if perf_counter() >= deadline:
+            raise SearchTimeout
