@@ -152,6 +152,7 @@ def draw_side_panel(
     mode,
     orientation,
     message,
+    game_label="Human vs Human",
 ):
 
     panel_x = 755
@@ -163,7 +164,7 @@ def draw_side_panel(
 
     draw_text(
         screen, fonts["small"],
-        "Human vs Human",
+        game_label,
         (panel_x, 135), MUTED
     )
 
@@ -228,20 +229,21 @@ def draw_side_panel(
         )
 
     controls = [
+        "1 - Human vs Human",
+        "2 / 3 / 4 - Easy / Medium / Hard",
         "M - Move pawn",
         "W - Place wall",
         "R - Rotate wall",
-        "N - New game",
+        "N - Restart",
         "ESC - Exit",
     ]
-
     for index, control in enumerate(controls):
 
         draw_text(
             screen,
             fonts["small"],
             control,
-            (panel_x, 530 + index * 25),
+            (panel_x, 515 + index * 23),
             MUTED,
         )
 
@@ -255,6 +257,7 @@ def draw_side_panel(
 
 
 
+
 def draw_board(
     screen,
     state,
@@ -263,19 +266,29 @@ def draw_board(
     orientation,
     preview=None,
     message="",
+    game_label="Human vs Human",
+    human_turn=True,
 ):
 
     screen.fill(BACKGROUND)
 
     draw_cells(screen)
 
-    if get_winner(state) is None and mode == "move":
+    game_active = get_winner(state) is None
+
+    if game_active and human_turn and mode == "move":
         draw_legal_moves(screen, state)
 
     draw_walls(screen, state)
 
-    if preview is not None and get_winner(state) is None:
-        draw_wall_preview(screen, state, preview)
+    if (
+        preview is not None
+        and game_active
+        and human_turn
+    ):
+        draw_wall_preview(
+            screen, state, preview
+        )
 
     draw_pawns(screen, state)
 
@@ -286,8 +299,8 @@ def draw_board(
         mode,
         orientation,
         message,
+        game_label,
     )
-
 
 def draw_legal_moves(screen, state: GameState):
 
