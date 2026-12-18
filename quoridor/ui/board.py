@@ -6,7 +6,10 @@ from quoridor.game.state import (
     GameState,
     Orientation,
 )
-
+from quoridor.game.state import Wall
+from quoridor.game.actions import PlaceWall
+from quoridor.game.engine import get_winner, is_legal_action
+from quoridor.game.rules import get_legal_pawn_moves
 
 # Window dimensions
 WINDOW_WIDTH = 1050
@@ -67,35 +70,41 @@ def draw_cells(screen):
             )
 
 
+
+def wall_rect(wall: Wall) -> pygame.Rect:
+
+    row, col = wall.position
+
+    if wall.orientation == Orientation.HORIZONTAL:
+
+        x = BOARD_X + col * STEP
+        y = BOARD_Y + (row + 1) * STEP - GAP
+
+        width = 2 * CELL_SIZE + GAP
+        height = GAP
+
+    else:
+
+        x = BOARD_X + (col + 1) * STEP - GAP
+        y = BOARD_Y + row * STEP
+
+        width = GAP
+        height = 2 * CELL_SIZE + GAP
+
+    return pygame.Rect(x, y, width, height)
+
+
 def draw_walls(screen, state: GameState):
-    """Render all placed walls."""
 
     for wall in state.walls:
-
-        row, col = wall.position
-
-        if wall.orientation == Orientation.HORIZONTAL:
-
-            x = BOARD_X + col * STEP
-            y = BOARD_Y + (row + 1) * STEP - GAP
-
-            width = 2 * CELL_SIZE + GAP
-            height = GAP
-
-        else:
-
-            x = BOARD_X + (col + 1) * STEP - GAP
-            y = BOARD_Y + row * STEP
-
-            width = GAP
-            height = 2 * CELL_SIZE + GAP
 
         pygame.draw.rect(
             screen,
             WALL_COLOR,
-            (x, y, width, height),
+            wall_rect(wall),
             border_radius=3,
         )
+
 
 
 def draw_pawns(screen, state: GameState):
@@ -135,105 +144,193 @@ def draw_pawns(screen, state: GameState):
         )
 
 
-def draw_side_panel(screen, state, fonts):
-    """Display game information."""
+
+def draw_side_panel(
+    screen,
+    state,
+    fonts,
+    mode,
+    orientation,
+    message,
+):
 
     panel_x = 755
 
     draw_text(
-        screen,
-        fonts["title"],
-        "QUORIDOR",
-        (panel_x, 90),
+        screen, fonts["title"],
+        "QUORIDOR", (panel_x, 90)
     )
 
     draw_text(
-        screen,
-        fonts["small"],
-        "CLASSICAL AI PROJECT",
-        (panel_x + 2, 130),
-        MUTED,
+        screen, fonts["small"],
+        "Human vs Human",
+        (panel_x, 135), MUTED
     )
 
-    # Current turn
-    pygame.draw.rect(
-        screen,
-        PANEL_COLOR,
-        (panel_x - 10, 175, 270, 95),
-        border_radius=10,
-    )
+    winner = get_winner(state)
 
-    current = state.current_player
-
-    draw_text(
-        screen,
-        fonts["small"],
-        "CURRENT TURN",
-        (panel_x + 5, 190),
-        MUTED,
-    )
-
-    draw_text(
-        screen,
-        fonts["heading"],
-        f"Player {current + 1}",
-        (panel_x + 5, 220),
-        PLAYER_COLORS[current],
-    )
-
-    # Player information
-    for player in range(2):
-
-        y = 320 + player * 120
-
-        pygame.draw.rect(
-            screen,
-            PANEL_COLOR,
-            (panel_x - 10, y, 270, 95),
-            border_radius=10,
-        )
+    if winner is None:
 
         draw_text(
             screen,
             fonts["heading"],
+            f"Player {state.current_player + 1}'s turn",
+            (panel_x, 190),
+            PLAYER_COLORS[state.current_player],
+        )
+
+    else:
+
+        draw_text(
+            screen,
+            fonts["heading"],
+            f"Player {winner + 1} wins!",
+            (panel_x, 190),
+            PLAYER_COLORS[winner],
+        )
+
+    for player in range(2):
+
+        y = 260 + player * 90
+
+        pygame.draw.rect(
+            screen,
+            PANEL_COLOR,
+            (panel_x - 10, y, 270, 75),
+            border_radius=8,
+        )
+
+        draw_text(
+            screen, fonts["heading"],
             f"Player {player + 1}",
-            (panel_x + 5, y + 12),
+            (panel_x + 5, y + 8),
             PLAYER_COLORS[player],
         )
 
         draw_text(
-            screen,
-            fonts["body"],
+            screen, fonts["body"],
             f"Walls: {state.remaining_walls[player]}",
-            (panel_x + 5, y + 52),
+            (panel_x + 5, y + 42),
+        )
+
+    draw_text(
+        screen, fonts["body"],
+        f"Mode: {mode.upper()}",
+        (panel_x, 450),
+    )
+
+    if mode == "wall":
+
+        draw_text(
+            screen, fonts["body"],
+            f"Wall: {orientation.value}",
+            (panel_x, 480),
+        )
+
+    controls = [
+        "M - Move pawn",
+        "W - Place wall",
+        "R - Rotate wall",
+        "N - New game",
+        "ESC - Exit",
+    ]
+
+    for index, control in enumerate(controls):
+
+        draw_text(
+            screen,
+            fonts["small"],
+            control,
+            (panel_x, 530 + index * 25),
+            MUTED,
         )
 
     draw_text(
         screen,
-        fonts["small"],
-        "Human vs Human",
-        (panel_x, 590),
-        MUTED,
-    )
-
-    draw_text(
-        screen,
-        fonts["small"],
-        "Input controls coming next...",
-        (panel_x, 620),
-        MUTED,
+        fonts["body"],
+        message,
+        (panel_x, 685),
+        (235, 180, 80),
     )
 
 
-def draw_board(screen, state, fonts):
-    """Render the complete game screen."""
+
+def draw_board(
+    screen,
+    state,
+    fonts,
+    mode,
+    orientation,
+    preview=None,
+    message="",
+):
 
     screen.fill(BACKGROUND)
 
     draw_cells(screen)
 
+    if get_winner(state) is None and mode == "move":
+        draw_legal_moves(screen, state)
+
     draw_walls(screen, state)
+
+    if preview is not None and get_winner(state) is None:
+        draw_wall_preview(screen, state, preview)
 
     draw_pawns(screen, state)
 
-    draw_side_panel(screen, state, fonts)
+    draw_side_panel(
+        screen,
+        state,
+        fonts,
+        mode,
+        orientation,
+        message,
+    )
+
+
+def draw_legal_moves(screen, state: GameState):
+
+    moves = get_legal_pawn_moves(
+        state,
+        state.current_player,
+    )
+
+    for row, col in moves:
+
+        center_x = BOARD_X + col * STEP + CELL_SIZE // 2
+        center_y = BOARD_Y + row * STEP + CELL_SIZE // 2
+
+        pygame.draw.circle(
+            screen,
+            (70, 170, 110),
+            (center_x, center_y),
+            10,
+        )
+
+
+def draw_wall_preview(
+    screen,
+    state: GameState,
+    wall: Wall,
+):
+
+    valid = is_legal_action(
+        state,
+        PlaceWall(wall),
+    )
+
+    color = (
+        (60, 200, 110)
+        if valid
+        else (235, 65, 65)
+    )
+
+    rect = wall_rect(wall)
+
+    pygame.draw.rect(
+        screen,
+        color,
+        rect,
+        border_radius=3,
+    )
