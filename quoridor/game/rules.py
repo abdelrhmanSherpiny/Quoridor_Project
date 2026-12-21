@@ -6,6 +6,8 @@ from .state import (
     Position,
 )
 
+from .state import Wall
+
 
 DIRECTIONS = (
     (-1, 0),  # Up
@@ -13,6 +15,9 @@ DIRECTIONS = (
     (0, -1),  # Left
     (0, 1),   # Right
 )
+
+
+WALL_GRID_SIZE = BOARD_SIZE - 1
 
 
 def is_inside_board(position: Position) -> bool:
@@ -160,3 +165,89 @@ def get_legal_pawn_moves(
                 legal_moves.add(diagonal)
 
     return sorted(legal_moves)
+
+
+def is_wall_inside_board(wall: Wall) -> bool:
+    """Check whether the wall anchor is inside the 8x8 grid."""
+
+    row, col = wall.position
+
+    return (
+        0 <= row < WALL_GRID_SIZE
+        and 0 <= col < WALL_GRID_SIZE
+    )
+
+
+def walls_overlap(wall1: Wall, wall2: Wall) -> bool:
+    """Check whether two parallel walls share a segment."""
+
+    if wall1.orientation != wall2.orientation:
+        return False
+
+    r1, c1 = wall1.position
+    r2, c2 = wall2.position
+
+    if wall1.orientation == Orientation.HORIZONTAL:
+        return (
+            r1 == r2
+            and abs(c1 - c2) < 2
+        )
+
+    if wall1.orientation == Orientation.VERTICAL:
+        return (
+            c1 == c2
+            and abs(r1 - r2) < 2
+        )
+
+    return False
+
+
+def walls_cross(wall1: Wall, wall2: Wall) -> bool:
+    """Check whether perpendicular walls cross."""
+
+    return (
+        wall1.orientation != wall2.orientation
+        and wall1.position == wall2.position
+    )
+
+
+def is_wall_placement_structurally_valid(
+    state: GameState,
+    wall: Wall,
+    player: int | None = None,
+) -> bool:
+    """
+    Validate wall placement excluding path availability.
+
+    Checks:
+    - Valid player
+    - Remaining walls
+    - Wall boundaries
+    - Overlapping walls
+    - Crossing walls
+    """
+
+    if player is None:
+        player = state.current_player
+
+    if player not in (0, 1):
+        return False
+
+    if not isinstance(wall.orientation, Orientation):
+        return False
+
+    if state.remaining_walls[player] <= 0:
+        return False
+
+    if not is_wall_inside_board(wall):
+        return False
+
+    for existing_wall in state.walls:
+
+        if walls_overlap(wall, existing_wall):
+            return False
+
+        if walls_cross(wall, existing_wall):
+            return False
+
+    return True
