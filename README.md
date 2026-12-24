@@ -23,7 +23,7 @@ The game combines a rule-based engine, three difficulty levels, and a modern dar
 ### Computer vs Computer
 ![Computer versus Computer spectator mode](assets/screenshots/spectator.png) 
 
-**Demo video:** Pending — replace this line with a public or accessible link to the 3–5 minute demonstration before submission.
+**Demo video:** https://drive.google.com/file/d/1u9GxcIhov0qChLFPmdRZXk2Cvew5_47d/view?usp=sharing
 
 ## Features
 
